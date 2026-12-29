@@ -1,4 +1,5 @@
 import { AVAILABLE_COUPONS, DEMO_CITIES, MOCK_DRIVERS } from '@/data/mockCities';
+import { backendApi, setBackendAuthToken } from '@/services/backendApi';
 import {
   buildRoutePolyline,
   estimateCo2SavedKg,
@@ -54,11 +55,18 @@ const VEHICLE_CATALOG: Record<
 
 export const mockTaxiApi = {
   async sendOtp(phone: string): Promise<{ sent: boolean; demoCode: string }> {
+    const remote = await backendApi.sendOtp(phone);
+    if (remote?.sent) return { sent: true, demoCode: remote.demoCode };
     await delay(350);
     return { sent: phone.replace(/\D/g, '').length >= 10, demoCode: '1234' };
   },
 
   async verifyOtp(phone: string, code: string): Promise<{ token: string; ok: boolean }> {
+    const remote = await backendApi.verifyOtp(phone, code);
+    if (remote?.token) {
+      setBackendAuthToken(remote.token);
+      return { ok: true, token: remote.token };
+    }
     await delay(350);
     return { ok: code.trim().length === 4, token: `mock_et_${phone}_${Date.now()}` };
   },
