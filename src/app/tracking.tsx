@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import {
   ArrowLeft,
   Banknote,
+  Edit3,
   FastForward,
   MessageCircle,
   Phone,
@@ -37,6 +38,7 @@ export default function TrackingScreen() {
   const advanceBookingStatus = useTaxiStore((s) => s.advanceBookingStatus);
   const updateActiveDriverLocation = useTaxiStore((s) => s.updateActiveDriverLocation);
   const switchActivePaymentToCash = useTaxiStore((s) => s.switchActivePaymentToCash);
+  const updateActiveDrop = useTaxiStore((s) => s.updateActiveDrop);
   const tryAnotherVehicle = useTaxiStore((s) => s.tryAnotherVehicle);
   const findAnotherDriver = useTaxiStore((s) => s.findAnotherDriver);
   const cancelActiveBooking = useTaxiStore((s) => s.cancelActiveBooking);
@@ -44,6 +46,7 @@ export default function TrackingScreen() {
   const [sosOpen, setSosOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [callReasonOpen, setCallReasonOpen] = useState(false);
+  const [editDropOpen, setEditDropOpen] = useState(false);
   const [, setRouteIndex] = useState(0);
 
   useEffect(() => {
@@ -85,7 +88,30 @@ export default function TrackingScreen() {
           <Text style={styles.emptyTitle}>No active ride</Text>
           <PrimaryButton title="Back to Home" onPress={() => router.replace('/(tabs)')} />
         </View>
-      </SafeAreaView>
+        {/* Edit Drop Location Modal */}
+      <Modal visible={editDropOpen} transparent animationType="slide" onRequestClose={() => setEditDropOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Update Drop Location</Text>
+              <Pressable onPress={() => setEditDropOpen(false)}><X size={20} color={EngumTheme.colors.textMuted} /></Pressable>
+            </View>
+            {city.prominentPlaces.map((place) => (
+              <Pressable
+                key={place.id}
+                style={styles.reasonRow}
+                onPress={() => {
+                  updateActiveDrop(place);
+                  setEditDropOpen(false);
+                  Alert.alert('Drop Updated', `Destination changed to ${place.name}.`);
+                }}>
+                <Text style={styles.reasonText}>{place.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
     );
   }
 
@@ -156,6 +182,10 @@ export default function TrackingScreen() {
 
         {/* Quick In-Trip Actions */}
         <View style={styles.quickRow}>
+          <Pressable style={styles.quickPill} onPress={() => setEditDropOpen(true)}>
+            <Edit3 size={13} color={EngumTheme.colors.primaryDark} />
+            <Text style={styles.quickText}>Edit Drop</Text>
+          </Pressable>
           <Pressable
             style={styles.quickPill}
             onPress={() => Alert.alert('Share Route', `Share link: https://engumtaxi.demo/track/${booking.id}`)}>
@@ -255,6 +285,29 @@ export default function TrackingScreen() {
                   router.replace('/(tabs)');
                 }}>
                 <Text style={styles.reasonText}>{reason}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
+      {/* Edit Drop Location Modal */}
+      <Modal visible={editDropOpen} transparent animationType="slide" onRequestClose={() => setEditDropOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Update Drop Location</Text>
+              <Pressable onPress={() => setEditDropOpen(false)}><X size={20} color={EngumTheme.colors.textMuted} /></Pressable>
+            </View>
+            {city.prominentPlaces.map((place) => (
+              <Pressable
+                key={place.id}
+                style={styles.reasonRow}
+                onPress={() => {
+                  updateActiveDrop(place);
+                  setEditDropOpen(false);
+                  Alert.alert('Drop Updated', `Destination changed to ${place.name}.`);
+                }}>
+                <Text style={styles.reasonText}>{place.name}</Text>
               </Pressable>
             ))}
           </View>

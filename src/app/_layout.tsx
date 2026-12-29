@@ -36,6 +36,7 @@ export default function RootLayout() {
         <Stack.Screen name="search" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="map-picker" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="confirm-ride" />
+        <Stack.Screen name="review-booking" />
         <Stack.Screen name="tracking" />
         <Stack.Screen name="chat" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="rating" options={{ gestureEnabled: false }} />

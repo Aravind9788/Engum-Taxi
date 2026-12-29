@@ -15,6 +15,7 @@ import {
   Coupon,
   EmergencyContact,
   LatLng,
+  OutstationEnquiry,
   OutstationTripType,
   PaymentMethodId,
   Place,
@@ -147,6 +148,7 @@ interface TaxiState {
   coinHistory: CoinHistoryEntry[];
   supportTickets: SupportTicket[];
   notifications: AppNotification[];
+  outstationEnquiries: OutstationEnquiry[];
 
   // Draft booking state
   serviceCategory: ServiceCategory;
@@ -224,6 +226,7 @@ interface TaxiState {
   sendChatMessage: (bookingId: string, text: string, voiceDurationSec?: number) => void;
   createSupportTicket: (category: string, subject: string, message: string, bookingId?: string) => void;
   replyToTicket: (ticketId: string, text: string) => void;
+  submitOutstationEnquiry: (enquiry: Omit<OutstationEnquiry, 'id' | 'createdAt'>) => void;
 
   resetDemoData: () => void;
 }
@@ -248,6 +251,7 @@ export const useTaxiStore = create<TaxiState>()(
       coinHistory: SEED_COIN_HISTORY,
       supportTickets: SEED_TICKETS,
       notifications: SEED_NOTIFICATIONS,
+      outstationEnquiries: [],
 
       serviceCategory: 'local',
       profileMode: 'personal',
@@ -647,6 +651,14 @@ export const useTaxiStore = create<TaxiState>()(
           ),
         })),
 
+      submitOutstationEnquiry: (enquiry) =>
+        set((state) => ({
+          outstationEnquiries: [
+            { ...enquiry, id: `ENQ-${Date.now().toString().slice(-4)}`, createdAt: new Date().toISOString() },
+            ...state.outstationEnquiries,
+          ],
+        })),
+
       resetDemoData: () =>
         set({
           hasSeenOnboarding: false,
@@ -686,6 +698,7 @@ export const useTaxiStore = create<TaxiState>()(
         coinHistory: state.coinHistory,
         supportTickets: state.supportTickets,
         notifications: state.notifications,
+        outstationEnquiries: state.outstationEnquiries,
       }),
     }
   )

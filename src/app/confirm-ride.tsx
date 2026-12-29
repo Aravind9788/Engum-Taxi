@@ -14,9 +14,10 @@ import {
   X,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DateTimePickerModal } from '@/components/taxi/DateTimePickerModal';
 import { EngumTaxiMap } from '@/components/taxi/EngumTaxiMap';
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
 import { VehicleIcon } from '@/components/taxi/VehicleIcon';
@@ -54,9 +55,12 @@ export default function ConfirmRideScreen() {
   const setCorporateRemark = useTaxiStore((s) => s.setCorporateRemark);
   const bookingFor = useTaxiStore((s) => s.bookingFor);
   const setBookingFor = useTaxiStore((s) => s.setBookingFor);
+  const scheduledAt = useTaxiStore((s) => s.scheduledAt);
   const setScheduledAt = useTaxiStore((s) => s.setScheduledAt);
+  const returnAt = useTaxiStore((s) => s.returnAt);
+  const setReturnAt = useTaxiStore((s) => s.setReturnAt);
   const setAutoUseCoins = useTaxiStore((s) => s.setAutoUseCoins);
-  const startBooking = useTaxiStore((s) => s.startBooking);
+  const submitOutstationEnquiry = useTaxiStore((s) => s.submitOutstationEnquiry);
 
   const city = useMemo(() => findServingCity(pickup.location) ?? DEFAULT_CITY, [pickup.location]);
   const activeRentalPkg = useMemo(
@@ -91,7 +95,11 @@ export default function ConfirmRideScreen() {
   const routePoints = liveRoute?.routePoints ?? fareData.routePoints;
 
   const [selectedId, setSelectedId] = useState<VehicleType>(fareData.options[0]?.id ?? 'mini');
-  const [scheduleSlot, setScheduleSlot] = useState(SCHEDULE_SLOTS[0]);
+  const [scheduleSlot, setScheduleSlot] = useState(scheduledAt ?? SCHEDULE_SLOTS[0]);
+  const [datePickerTarget, setDatePickerTarget] = useState<'pickup' | 'return' | null>(null);
+  const [enquiryModal, setEnquiryModal] = useState(false);
+  const [enquiryPax, setEnquiryPax] = useState('4');
+  const [enquiryNotes, setEnquiryNotes] = useState('');
   const [couponModal, setCouponModal] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
@@ -126,18 +134,17 @@ export default function ConfirmRideScreen() {
     }
   };
 
-  const confirmBooking = () => {
+  const openReview = () => {
     if (!selectedOption) return;
     setScheduledAt(scheduleSlot === 'Ride Now' ? null : scheduleSlot);
-    startBooking({
-      option: selectedOption,
-      distanceKm: routeDistanceKm,
-      durationMin: routeDurationMin,
-      routePoints,
-      discount,
-      coinsRedeemed,
+    router.push({
+      pathname: '/review-booking',
+      params: {
+        vehicleId: selectedOption.id,
+        distanceKm: String(routeDistanceKm),
+        durationMin: String(routeDurationMin),
+      },
     });
-    router.replace('/tracking');
   };
 
   return (
@@ -211,19 +218,34 @@ export default function ConfirmRideScreen() {
           </ScrollView>
         )}
 
-        {/* Outstation Trip Type */}
+        {/* Outstation Trip Type, Return Date & Custom Enquiry */}
         {serviceCategory === 'outstation' && (
-          <View style={styles.modeRow}>
-            {(['one_way', 'round_trip'] as const).map((t) => (
-              <Pressable
-                key={t}
-                onPress={() => setOutstationTripType(t)}
-                style={[styles.modeBtn, outstationTripType === t && styles.modeBtnActive]}>
-                <Text style={[styles.modeText, outstationTripType === t && { color: '#FFFFFF' }]}>
-                  {t === 'one_way' ? 'One Way' : 'Round Trip'}
-                </Text>
+          <View style={{ gap: 8 }}>
+            <View style={styles.modeRow}>
+              {(['one_way', 'round_trip'] as const).map((t) => (
+                <Pressable
+                  key={t}
+                  onPress={() => setOutstationTripType(t)}
+                  style={[styles.modeBtn, outstationTripType === t && styles.modeBtnActive]}>
+                  <Text style={[styles.modeText, outstationTripType === t && { color: '#FFFFFF' }]}>
+                    {t === 'one_way' ? 'One Way' : 'Round Trip'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.modeRow}>
+              {outstationTripType === 'round_trip' && (
+                <Pressable style={styles.modeBtn} onPress={() => setDatePickerTarget('return')}>
+                  <CalendarClock size={13} color={EngumTheme.colors.primaryDark} />
+                  <Text style={styles.modeText} numberOfLines={1}>
+                    {returnAt ? `Return: ${returnAt}` : 'Pick Return Date'}
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable style={styles.modeBtn} onPress={() => setEnquiryModal(true)}>
+                <Text style={[styles.modeText, { color: EngumTheme.colors.primary }]}>Custom Enquiry</Text>
               </Pressable>
-            ))}
+            </View>
           </View>
         )}
 
@@ -238,6 +260,14 @@ export default function ConfirmRideScreen() {
               </Pressable>
             );
           })}
+          <Pressable
+            onPress={() => setDatePickerTarget('pickup')}
+            style={[styles.slotChip, !SCHEDULE_SLOTS.includes(scheduleSlot) && styles.slotActive]}>
+            <CalendarClock size={12} color={EngumTheme.colors.primary} />
+            <Text style={[styles.slotText, { color: EngumTheme.colors.primaryDeep }]}>
+              {!SCHEDULE_SLOTS.includes(scheduleSlot) ? scheduleSlot : 'Custom Date & Time'}
+            </Text>
+          </Pressable>
         </ScrollView>
 
         <Text style={styles.sectionTitle}>Choose Your Ride</Text>
@@ -320,7 +350,7 @@ export default function ConfirmRideScreen() {
           </Text>
           <Text style={styles.totalValue}>₹{finalFare}</Text>
         </View>
-        <PrimaryButton title={`Book ${selectedOption?.name ?? 'Engum Taxi'} • ₹${finalFare}`} onPress={confirmBooking} />
+        <PrimaryButton title={`Review Booking • ₹${finalFare}`} onPress={openReview} />
       </View>
 
       {/* Coupon Modal */}
@@ -396,6 +426,48 @@ export default function ConfirmRideScreen() {
               onPress={() => {
                 setBookingFor(null);
                 setRiderModal(false);
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
+      {/* Date & Time Picker */}
+      <DateTimePickerModal
+        visible={datePickerTarget !== null}
+        title={datePickerTarget === 'return' ? 'Select Return Date & Time' : 'Schedule Pickup'}
+        onClose={() => setDatePickerTarget(null)}
+        onConfirm={(label) => {
+          if (datePickerTarget === 'return') setReturnAt(label);
+          else setScheduleSlot(label);
+        }}
+      />
+
+      {/* Outstation Custom Enquiry Modal */}
+      <Modal visible={enquiryModal} transparent animationType="slide" onRequestClose={() => setEnquiryModal(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Outstation Enquiry</Text>
+              <Pressable onPress={() => setEnquiryModal(false)}><X size={20} color={EngumTheme.colors.textMuted} /></Pressable>
+            </View>
+            <Text style={styles.couponDesc}>{pickup.name} → {drop.name} ({outstationTripType === 'round_trip' ? 'Round Trip' : 'One Way'})</Text>
+            <TextInput style={styles.couponInput} value={enquiryPax} onChangeText={setEnquiryPax} keyboardType="number-pad" placeholder="Number of passengers" />
+            <TextInput style={styles.noteInput} multiline value={enquiryNotes} onChangeText={setEnquiryNotes} placeholder="Itinerary, luggage, or special requests..." />
+            <PrimaryButton
+              title="Submit Enquiry"
+              onPress={() => {
+                submitOutstationEnquiry({
+                  pickupName: pickup.name,
+                  dropName: drop.name,
+                  tripType: outstationTripType,
+                  leaveAt: scheduleSlot,
+                  returnAt: returnAt ?? undefined,
+                  passengers: Math.max(1, parseInt(enquiryPax, 10) || 1),
+                  notes: enquiryNotes.trim(),
+                });
+                setEnquiryNotes('');
+                setEnquiryModal(false);
+                Alert.alert('Enquiry Submitted', 'Our outstation desk will call you shortly with a custom quote.');
               }}
             />
           </View>

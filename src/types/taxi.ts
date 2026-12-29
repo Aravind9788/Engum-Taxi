@@ -241,3 +241,15 @@ export interface AppNotification {
   createdAt: string;
   read: boolean;
 }
+
+export interface OutstationEnquiry {
+  id: string;
+  pickupName: string;
+  dropName: string;
+  tripType: OutstationTripType;
+  leaveAt: string;
+  returnAt?: string;
+  passengers: number;
+  notes: string;
+  createdAt: string;
+}
