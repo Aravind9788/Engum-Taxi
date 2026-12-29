@@ -25,7 +25,7 @@ export default function VoiceAgentScreen() {
   const setDrop = useTaxiStore((s) => s.setDrop);
 
   const [listening, setListening] = useState(false);
-  const [liveStatus, setLiveStatus] = useState<{ configured: boolean; model: string } | null>(null);
+  const [liveStatus, setLiveStatus] = useState<{ ready: boolean; model: string } | null>(null);
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
   const [transcript, setTranscript] = useState<string>(
     'Tap the mic and say: "Book a sedan from Gandhipuram to Coimbatore Airport with code ENGUM50"'
@@ -35,7 +35,7 @@ export default function VoiceAgentScreen() {
 
   useEffect(() => {
     backendApi.getVoiceStatus().then((res) => {
-      if (res) setLiveStatus({ configured: res.configured, model: res.model });
+      if (res) setLiveStatus({ ready: res.ready, model: res.model });
     });
   }, []);
 
@@ -103,13 +103,13 @@ export default function VoiceAgentScreen() {
           <Text style={styles.headerTitle}>Engum AI Voice Booking</Text>
           <Text style={styles.headerSub}>LiveKit Cloud • {liveStatus?.model ?? 'gemini-live-1'}</Text>
         </View>
-        <View style={[styles.statusBadge, liveStatus?.configured ? styles.statusOn : styles.statusOff]}>
-          {liveStatus?.configured ? (
+        <View style={[styles.statusBadge, liveStatus?.ready ? styles.statusOn : styles.statusOff]}>
+          {liveStatus?.ready ? (
             <Wifi size={12} color={EngumTheme.colors.primaryDark} />
           ) : (
             <WifiOff size={12} color={EngumTheme.colors.textMuted} />
           )}
-          <Text style={styles.statusText}>{liveStatus?.configured ? 'Live' : 'Demo'}</Text>
+          <Text style={styles.statusText}>{liveStatus?.ready ? 'Live' : 'Demo'}</Text>
         </View>
       </View>
 
@@ -143,13 +143,13 @@ export default function VoiceAgentScreen() {
           })}
         </View>
 
-        {!liveStatus?.configured && (
+        {!liveStatus?.ready && (
           <View style={styles.setupCard}>
             <Text style={styles.setupTitle}>Connect LiveKit Cloud + Gemini Live 1</Text>
             <Text style={styles.setupBody}>
               Add LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, and GOOGLE_API_KEY to
               Engum-taxi-backend/.env, then run:
-              {'\n'}python -m app.voice_agent dev
+              {'\n'}python -m app.modules.voice.agent dev
             </Text>
           </View>
         )}

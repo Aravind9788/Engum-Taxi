@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { EngumSplashAnimation } from '@/components/taxi/EngumSplashAnimation';
+import { hydrateBackendAuthToken } from '@/services/backendApi';
+import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -14,6 +16,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
+    void hydrateBackendAuthToken().then(() => useTaxiStore.getState().syncFromBackend());
   }, []);
 
   const handleSplashFinish = useCallback(() => {

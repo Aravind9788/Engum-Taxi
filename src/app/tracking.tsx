@@ -20,6 +20,7 @@ import { EngumTaxiMap } from '@/components/taxi/EngumTaxiMap';
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
 import { SosModal } from '@/components/taxi/SosModal';
 import { CALL_REQUEST_REASONS, CANCEL_REASONS, DEFAULT_CITY } from '@/data/mockCities';
+import { connectTripSocket, isLiveBackendToken } from '@/services/backendApi';
 import { findServingCity } from '@/services/geofence';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
@@ -37,6 +38,7 @@ export default function TrackingScreen() {
   const booking = useTaxiStore((s) => s.activeBooking);
   const advanceBookingStatus = useTaxiStore((s) => s.advanceBookingStatus);
   const updateActiveDriverLocation = useTaxiStore((s) => s.updateActiveDriverLocation);
+  const applyServerBooking = useTaxiStore((s) => s.applyServerBooking);
   const switchActivePaymentToCash = useTaxiStore((s) => s.switchActivePaymentToCash);
   const updateActiveDrop = useTaxiStore((s) => s.updateActiveDrop);
   const tryAnotherVehicle = useTaxiStore((s) => s.tryAnotherVehicle);
@@ -51,7 +53,7 @@ export default function TrackingScreen() {
 
   useEffect(() => {
     if (!booking) return;
-    if (booking.status === 'SEARCHING') {
+    if (booking.status === 'SEARCHING' && !isLiveBackendToken()) {
       const t = setTimeout(() => advanceBookingStatus('ASSIGNED'), 2800);
       return () => clearTimeout(t);
     }
@@ -59,6 +61,17 @@ export default function TrackingScreen() {
       router.replace({ pathname: '/rating', params: { bookingId: booking.id } });
     }
   }, [advanceBookingStatus, booking?.id, booking?.status]);
+
+  useEffect(() => {
+    if (!booking?.id) return;
+    return connectTripSocket(booking.id, (event) => {
+      if (event.type === 'booking.updated' || event.type === 'booking.created') {
+        applyServerBooking(event.booking);
+      } else if (event.type === 'driver.location') {
+        updateActiveDriverLocation(event.location);
+      }
+    });
+  }, [applyServerBooking, booking?.id, updateActiveDriverLocation]);
 
   useEffect(() => {
     if (!booking || booking.status !== 'IN_PROGRESS' || booking.routePoints.length < 2) return;

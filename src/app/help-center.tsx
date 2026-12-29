@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Mail, Phone, Plus, Send, X } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,6 +15,11 @@ export default function HelpCenterScreen() {
   const tickets = useTaxiStore((s) => s.supportTickets);
   const createTicket = useTaxiStore((s) => s.createSupportTicket);
   const replyToTicket = useTaxiStore((s) => s.replyToTicket);
+  const syncFromBackend = useTaxiStore((s) => s.syncFromBackend);
+
+  useEffect(() => {
+    void syncFromBackend();
+  }, [syncFromBackend]);
 
   const [tab, setTab] = useState<'faq' | 'tickets'>('faq');
   const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);

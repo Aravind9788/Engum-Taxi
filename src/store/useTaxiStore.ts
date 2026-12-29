@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { DEFAULT_CITY, DEFAULT_FAVORITES, RENTAL_PACKAGES } from '@/data/mockCities';
+import { backendApi, isLiveBackendToken, mapBackendBooking, mapBackendTicket, setBackendAuthToken } from '@/services/backendApi';
 import { mockTaxiApi } from '@/services/mockApi';
 import {
   AppNotification,
@@ -137,6 +138,7 @@ const SEED_NOTIFICATIONS: AppNotification[] = [
 interface TaxiState {
   hasSeenOnboarding: boolean;
   isAuthenticated: boolean;
+  backendOnline: boolean;
   user: UserProfile;
   emergencyContacts: EmergencyContact[];
   favorites: Place[];
@@ -169,6 +171,9 @@ interface TaxiState {
 
   // Auth & Profile
   completeOnboarding: () => void;
+  syncFromBackend: () => Promise<void>;
+  applyServerBooking: (raw: Record<string, unknown>) => void;
+  appendIncomingChatMessage: (msg: ChatMessage) => void;
   signIn: (phone: string, name?: string) => void;
   signOut: () => void;
   updateProfile: (patch: Partial<Pick<UserProfile, 'name' | 'email' | 'gender'>>) => void;
@@ -236,6 +241,7 @@ export const useTaxiStore = create<TaxiState>()(
     (set, get) => ({
       hasSeenOnboarding: false,
       isAuthenticated: false,
+      backendOnline: false,
       user: DEFAULT_USER,
       emergencyContacts: [{ id: 'em-1', name: 'Priya N', phone: '+91 98765 00112', relation: 'Family' }],
       favorites: DEFAULT_FAVORITES,
@@ -271,7 +277,84 @@ export const useTaxiStore = create<TaxiState>()(
 
       completeOnboarding: () => set({ hasSeenOnboarding: true }),
 
-      signIn: (phone, name) =>
+      syncFromBackend: async () => {
+        const health = await backendApi.health();
+        if (!health || health.status !== 'ok') {
+          set({ backendOnline: false });
+          return;
+        }
+        set({ backendOnline: true });
+        if (!isLiveBackendToken()) return;
+
+        const [profile, bookings, wallet, club, favorites, sos, tickets] = await Promise.all([
+          backendApi.getProfile(),
+          backendApi.listBookings(),
+          backendApi.getWallet(),
+          backendApi.getClub(),
+          backendApi.listFavorites(),
+          backendApi.listSosContacts(),
+          backendApi.listTickets(),
+        ]);
+
+        set((state) => {
+          const nextBookings = bookings
+            ? bookings.map((raw) => {
+                const match = state.bookings.find((b) => b.id === String(raw.id));
+                return mapBackendBooking(raw, match);
+              })
+            : state.bookings;
+          const liveActive = nextBookings.find((b) =>
+            ['SEARCHING', 'ASSIGNED', 'ARRIVING', 'OTP_VERIFY', 'IN_PROGRESS'].includes(b.status)
+          );
+          return {
+            user: profile
+              ? {
+                  ...state.user,
+                  id: String(profile.id ?? state.user.id),
+                  name: String(profile.name ?? state.user.name),
+                  phone: String(profile.phone ?? state.user.phone),
+                  email: String(profile.email ?? state.user.email),
+                  gender: (String(profile.gender ?? state.user.gender) as UserProfile['gender']),
+                  walletBalance: Number(profile.walletBalance ?? state.user.walletBalance),
+                  engumCoins: Number(profile.engumCoins ?? state.user.engumCoins),
+                  autoUseCoins: Boolean(profile.autoUseCoins ?? state.user.autoUseCoins),
+                  totalTrips: Number(profile.totalTrips ?? state.user.totalTrips),
+                  totalCo2SavedKg: Number(profile.totalCo2SavedKg ?? state.user.totalCo2SavedKg),
+                }
+              : state.user,
+            bookings: nextBookings,
+            activeBooking: liveActive ?? state.activeBooking,
+            walletTransactions: wallet?.transactions ?? state.walletTransactions,
+            coinHistory: club?.history ?? state.coinHistory,
+            favorites: favorites && favorites.length > 0 ? favorites : state.favorites,
+            emergencyContacts: sos && sos.length > 0 ? sos : state.emergencyContacts,
+            supportTickets: tickets && tickets.length > 0 ? tickets.map(mapBackendTicket) : state.supportTickets,
+          };
+        });
+      },
+
+      applyServerBooking: (raw) =>
+        set((state) => {
+          const id = String(raw.id ?? '');
+          const prev = state.bookings.find((b) => b.id === id) ?? state.activeBooking ?? undefined;
+          const mapped = mapBackendBooking(raw, prev);
+          const exists = state.bookings.some((b) => b.id === mapped.id);
+          return {
+            activeBooking: state.activeBooking?.id === mapped.id || !state.activeBooking ? mapped : state.activeBooking,
+            bookings: exists
+              ? state.bookings.map((b) => (b.id === mapped.id ? mapped : b))
+              : [mapped, ...state.bookings],
+          };
+        }),
+
+      appendIncomingChatMessage: (msg) =>
+        set((state) =>
+          state.chatMessages.some((m) => m.id === msg.id)
+            ? state
+            : { chatMessages: [...state.chatMessages, msg] }
+        ),
+
+      signIn: (phone, name) => {
         set((state) => ({
           isAuthenticated: true,
           user: {
@@ -279,22 +362,41 @@ export const useTaxiStore = create<TaxiState>()(
             phone: phone.trim() || state.user.phone,
             name: name?.trim() || state.user.name,
           },
-        })),
+        }));
+        void get().syncFromBackend();
+      },
 
-      signOut: () => set({ isAuthenticated: false, activeBooking: null }),
+      signOut: () => {
+        setBackendAuthToken(null);
+        set({ isAuthenticated: false, activeBooking: null });
+      },
 
-      updateProfile: (patch) => set((state) => ({ user: { ...state.user, ...patch } })),
-      setAutoUseCoins: (autoUseCoins) => set((state) => ({ user: { ...state.user, autoUseCoins } })),
+      updateProfile: (patch) => {
+        set((state) => ({ user: { ...state.user, ...patch } }));
+        if (isLiveBackendToken()) void backendApi.updateProfile(patch);
+      },
+
+      setAutoUseCoins: (autoUseCoins) => {
+        set((state) => ({ user: { ...state.user, autoUseCoins } }));
+        if (isLiveBackendToken()) void backendApi.updateProfile({ auto_use_coins: autoUseCoins });
+      },
+
       setIconTheme: (iconTheme) => set((state) => ({ user: { ...state.user, iconTheme } })),
 
-      addWalletMoney: (amount) =>
+      addWalletMoney: (amount) => {
         set((state) => ({
           user: { ...state.user, walletBalance: state.user.walletBalance + amount },
           walletTransactions: [
             { id: `tx-${Date.now()}`, title: 'Wallet Top-Up', type: 'topup', amount, createdAt: new Date().toISOString() },
             ...state.walletTransactions,
           ],
-        })),
+        }));
+        if (isLiveBackendToken()) {
+          void backendApi.topUpWallet(amount).then((res) => {
+            if (res) void get().syncFromBackend();
+          });
+        }
+      },
 
       markAllNotificationsRead: () =>
         set((state) => ({ notifications: state.notifications.map((n) => ({ ...n, read: true })) })),
@@ -347,19 +449,27 @@ export const useTaxiStore = create<TaxiState>()(
       setScheduledAt: (scheduledAt) => set({ scheduledAt }),
       setReturnAt: (returnAt) => set({ returnAt }),
 
-      addFavorite: (place) =>
+      addFavorite: (place) => {
         set((state) => ({
           favorites: [{ ...place, id: place.id || `fav-${Date.now()}` }, ...state.favorites.filter((f) => f.id !== place.id)],
-        })),
+        }));
+        if (isLiveBackendToken()) void backendApi.addFavorite(place);
+      },
 
-      removeFavorite: (id) =>
-        set((state) => ({ favorites: state.favorites.filter((f) => f.id !== id) })),
+      removeFavorite: (id) => {
+        set((state) => ({ favorites: state.favorites.filter((f) => f.id !== id) }));
+        if (isLiveBackendToken()) void backendApi.deleteFavorite(id);
+      },
 
-      addEmergencyContact: (contact) =>
-        set((state) => ({ emergencyContacts: [...state.emergencyContacts, { ...contact, id: `em-${Date.now()}` }] })),
+      addEmergencyContact: (contact) => {
+        set((state) => ({ emergencyContacts: [...state.emergencyContacts, { ...contact, id: `em-${Date.now()}` }] }));
+        if (isLiveBackendToken()) void backendApi.addSosContact(contact);
+      },
 
-      removeEmergencyContact: (id) =>
-        set((state) => ({ emergencyContacts: state.emergencyContacts.filter((c) => c.id !== id) })),
+      removeEmergencyContact: (id) => {
+        set((state) => ({ emergencyContacts: state.emergencyContacts.filter((c) => c.id !== id) }));
+        if (isLiveBackendToken()) void backendApi.deleteSosContact(id);
+      },
 
       startBooking: ({ option, distanceKm, durationMin, routePoints, discount, coinsRedeemed }) => {
         const state = get();
@@ -413,6 +523,48 @@ export const useTaxiStore = create<TaxiState>()(
           returnAt: null,
           bookingFor: null,
         });
+
+        if (isLiveBackendToken()) {
+          void backendApi
+            .createBooking({
+              city_slug: state.pickup.citySlug || 'coimbatore',
+              category: state.serviceCategory === 'local' ? 'city' : state.serviceCategory,
+              vehicle_type: option.id,
+              pickup: {
+                name: state.pickup.name,
+                address: state.pickup.address,
+                latitude: state.pickup.location.latitude,
+                longitude: state.pickup.location.longitude,
+              },
+              drop: {
+                name: drop.name,
+                address: drop.address,
+                latitude: drop.location.latitude,
+                longitude: drop.location.longitude,
+              },
+              stops: state.stops.map((s) => ({
+                name: s.name,
+                address: s.address,
+                latitude: s.location.latitude,
+                longitude: s.location.longitude,
+              })),
+              distance_km: distanceKm,
+              scheduled_for: state.scheduledAt ?? undefined,
+              return_date: state.returnAt ?? undefined,
+              package_label: pkgLabel,
+              payment_method: state.paymentMethod,
+              coupon_code: state.appliedCoupon?.code,
+              use_coins: coinsRedeemed > 0,
+            })
+            .then((raw) => {
+              if (!raw) return;
+              const serverBooking = mapBackendBooking(raw, booking);
+              set((curr) => ({
+                activeBooking: curr.activeBooking?.id === booking.id ? serverBooking : curr.activeBooking,
+                bookings: curr.bookings.map((b) => (b.id === booking.id ? serverBooking : b)),
+              }));
+            });
+        }
         return booking;
       },
 
@@ -528,7 +680,8 @@ export const useTaxiStore = create<TaxiState>()(
           };
         }),
 
-      updateActiveDrop: (place) =>
+      updateActiveDrop: (place) => {
+        const curId = get().activeBooking?.id;
         set((state) => {
           if (!state.activeBooking) return state;
           const updated = { ...state.activeBooking, drop: place };
@@ -536,7 +689,20 @@ export const useTaxiStore = create<TaxiState>()(
             activeBooking: updated,
             bookings: state.bookings.map((b) => (b.id === updated.id ? updated : b)),
           };
-        }),
+        });
+        if (isLiveBackendToken() && curId) {
+          void backendApi
+            .editBookingDrop(curId, {
+              name: place.name,
+              address: place.address,
+              latitude: place.location.latitude,
+              longitude: place.location.longitude,
+            })
+            .then((raw) => {
+              if (raw) get().applyServerBooking(raw);
+            });
+        }
+      },
 
       tryAnotherVehicle: (vehicleType, vehicleName) =>
         set((state) => {
@@ -554,26 +720,35 @@ export const useTaxiStore = create<TaxiState>()(
           };
         }),
 
-      findAnotherDriver: () =>
+      findAnotherDriver: () => {
+        const cur = get().activeBooking;
+        if (!cur) return;
+        if (isLiveBackendToken()) {
+          void backendApi.reassignBooking(cur.id).then((raw) => {
+            if (raw) get().applyServerBooking(raw);
+          });
+          return;
+        }
         set((state) => {
-          const cur = state.activeBooking;
-          if (!cur) return state;
+          if (!state.activeBooking) return state;
           const updated: Booking = {
-            ...cur,
+            ...state.activeBooking,
             status: 'ASSIGNED',
-            driver: mockTaxiApi.pickDriver(cur.vehicleType, cur.driver?.id),
+            driver: mockTaxiApi.pickDriver(state.activeBooking.vehicleType, state.activeBooking.driver?.id),
             driverLocation: {
-              latitude: cur.pickup.location.latitude + 0.012,
-              longitude: cur.pickup.location.longitude + 0.01,
+              latitude: state.activeBooking.pickup.location.latitude + 0.012,
+              longitude: state.activeBooking.pickup.location.longitude + 0.01,
             },
           };
           return {
             activeBooking: updated,
             bookings: state.bookings.map((b) => (b.id === updated.id ? updated : b)),
           };
-        }),
+        });
+      },
 
-      cancelActiveBooking: (reason) =>
+      cancelActiveBooking: (reason) => {
+        const curId = get().activeBooking?.id;
         set((state) => {
           const cur = state.activeBooking;
           if (!cur) return state;
@@ -582,41 +757,49 @@ export const useTaxiStore = create<TaxiState>()(
             activeBooking: null,
             bookings: state.bookings.map((b) => (b.id === updated.id ? updated : b)),
           };
-        }),
+        });
+        if (isLiveBackendToken() && curId) void backendApi.cancelBooking(curId);
+      },
 
-      rateBooking: (bookingId, rating, tags, feedback) =>
+      rateBooking: (bookingId, rating, tags, feedback) => {
         set((state) => ({
           bookings: state.bookings.map((b) =>
             b.id === bookingId ? { ...b, rating, ratingTags: tags, feedback } : b
           ),
           activeBooking: state.activeBooking?.id === bookingId ? null : state.activeBooking,
-        })),
+        }));
+        if (isLiveBackendToken()) void backendApi.rateBooking(bookingId, rating, feedback);
+      },
 
       clearActiveBooking: () => set({ activeBooking: null }),
 
-      sendChatMessage: (bookingId, text, voiceDurationSec) =>
-        set((state) => {
-          const userMsg: ChatMessage = {
-            id: `msg-${Date.now()}`,
-            bookingId,
-            sender: 'rider',
-            text,
-            createdAt: new Date().toISOString(),
-            delivered: true,
-            voiceDurationSec,
-          };
-          const replyMsg: ChatMessage = {
-            id: `msg-rep-${Date.now() + 1}`,
-            bookingId,
-            sender: 'driver',
-            text: voiceDurationSec ? 'Got your voice note, on my way!' : 'Okay, noted. Reaching soon!',
-            createdAt: new Date(Date.now() + 1000).toISOString(),
-            delivered: true,
-          };
-          return { chatMessages: [...state.chatMessages, userMsg, replyMsg] };
-        }),
+      sendChatMessage: (bookingId, text, voiceDurationSec) => {
+        const userMsg: ChatMessage = {
+          id: `msg-${Date.now()}`,
+          bookingId,
+          sender: 'rider',
+          text,
+          createdAt: new Date().toISOString(),
+          delivered: true,
+          voiceDurationSec,
+        };
+        if (isLiveBackendToken()) {
+          set((state) => ({ chatMessages: [...state.chatMessages, userMsg] }));
+          void backendApi.sendChatMessage(bookingId, text, voiceDurationSec);
+          return;
+        }
+        const replyMsg: ChatMessage = {
+          id: `msg-rep-${Date.now() + 1}`,
+          bookingId,
+          sender: 'driver',
+          text: voiceDurationSec ? 'Got your voice note, on my way!' : 'Okay, noted. Reaching soon!',
+          createdAt: new Date(Date.now() + 1000).toISOString(),
+          delivered: true,
+        };
+        set((state) => ({ chatMessages: [...state.chatMessages, userMsg, replyMsg] }));
+      },
 
-      createSupportTicket: (category, subject, message, bookingId, attachmentUri) =>
+      createSupportTicket: (category, subject, message, bookingId, attachmentUri) => {
         set((state) => ({
           supportTickets: [
             {
@@ -632,9 +815,17 @@ export const useTaxiStore = create<TaxiState>()(
             },
             ...state.supportTickets,
           ],
-        })),
+        }));
+        if (isLiveBackendToken()) {
+          void backendApi
+            .createTicket({ subject, category, description: message, booking_id: bookingId, attachment_url: attachmentUri })
+            .then((res) => {
+              if (res) void get().syncFromBackend();
+            });
+        }
+      },
 
-      replyToTicket: (ticketId, text, attachmentUri) =>
+      replyToTicket: (ticketId, text, attachmentUri) => {
         set((state) => ({
           supportTickets: state.supportTickets.map((t) =>
             t.id === ticketId
@@ -644,20 +835,35 @@ export const useTaxiStore = create<TaxiState>()(
                   messages: [
                     ...t.messages,
                     { id: `sm-${Date.now()}`, sender: 'user', text, createdAt: new Date().toISOString(), attachmentUri },
-                    { id: `sm-auto-${Date.now() + 1}`, sender: 'support', text: 'Thanks for the update! Our support team is reviewing your request.', createdAt: new Date().toISOString() },
+                    ...(isLiveBackendToken()
+                      ? []
+                      : [{ id: `sm-auto-${Date.now() + 1}`, sender: 'support' as const, text: 'Thanks for the update! Our support team is reviewing your request.', createdAt: new Date().toISOString() }]),
                   ],
                 }
               : t
           ),
-        })),
+        }));
+        if (isLiveBackendToken()) void backendApi.replyTicket(ticketId, text);
+      },
 
-      submitOutstationEnquiry: (enquiry) =>
+      submitOutstationEnquiry: (enquiry) => {
         set((state) => ({
           outstationEnquiries: [
             { ...enquiry, id: `ENQ-${Date.now().toString().slice(-4)}`, createdAt: new Date().toISOString() },
             ...state.outstationEnquiries,
           ],
-        })),
+        }));
+        if (isLiveBackendToken()) {
+          void backendApi.createOutstationEnquiry({
+            pickup_name: enquiry.pickupName,
+            drop_name: enquiry.dropName,
+            departure_date: enquiry.leaveAt,
+            return_date: enquiry.returnAt,
+            passengers: enquiry.passengers,
+            notes: enquiry.notes,
+          });
+        }
+      },
 
       resetDemoData: () =>
         set({

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ArrowLeft, Award, Sparkles } from 'lucide-react-native';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,6 +11,11 @@ export default function EngumClubScreen() {
   const user = useTaxiStore((s) => s.user);
   const coinHistory = useTaxiStore((s) => s.coinHistory);
   const setAutoUseCoins = useTaxiStore((s) => s.setAutoUseCoins);
+  const syncFromBackend = useTaxiStore((s) => s.syncFromBackend);
+
+  useEffect(() => {
+    void syncFromBackend();
+  }, [syncFromBackend]);
 
   const tier = user.engumCoins >= 500 ? 'Platinum' : user.engumCoins >= 250 ? 'Gold' : 'Silver';
   const nextGoal = tier === 'Silver' ? 250 : tier === 'Gold' ? 500 : 1000;

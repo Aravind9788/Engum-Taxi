@@ -55,14 +55,14 @@ const VEHICLE_CATALOG: Record<
 
 export const mockTaxiApi = {
   async sendOtp(phone: string): Promise<{ sent: boolean; demoCode: string }> {
-    const remote = await backendApi.sendOtp(phone);
-    if (remote?.sent) return { sent: true, demoCode: remote.demoCode };
+    const remote = await backendApi.sendOtp(phone, 'rider');
+    if (remote?.sent) return { sent: true, demoCode: remote.demoCode ?? '1234' };
     await delay(350);
     return { sent: phone.replace(/\D/g, '').length >= 10, demoCode: '1234' };
   },
 
   async verifyOtp(phone: string, code: string): Promise<{ token: string; ok: boolean }> {
-    const remote = await backendApi.verifyOtp(phone, code);
+    const remote = await backendApi.verifyOtp(phone, code, 'rider');
     if (remote?.token) {
       setBackendAuthToken(remote.token);
       return { ok: true, token: remote.token };

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, CheckCheck, Mic, Send } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { QUICK_CHAT_REPLIES } from '@/data/mockCities';
+import { backendApi, connectTripSocket, isLiveBackendToken, mapBackendMessage } from '@/services/backendApi';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
 
@@ -23,10 +24,23 @@ export default function TripChatScreen() {
   const activeBooking = useTaxiStore((s) => s.activeBooking);
   const allMessages = useTaxiStore((s) => s.chatMessages);
   const sendChatMessage = useTaxiStore((s) => s.sendChatMessage);
+  const appendIncomingChatMessage = useTaxiStore((s) => s.appendIncomingChatMessage);
 
   const id = bookingId ?? activeBooking?.id ?? 'demo';
   const messages = useMemo(() => allMessages.filter((m) => m.bookingId === id), [allMessages, id]);
   const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    if (!isLiveBackendToken() || id === 'demo') return;
+    void backendApi.listMessages(id).then((rows) => {
+      if (rows) rows.forEach((r) => appendIncomingChatMessage(mapBackendMessage(r)));
+    });
+    return connectTripSocket(id, (event) => {
+      if (event.type === 'chat.message') {
+        appendIncomingChatMessage(mapBackendMessage(event.message));
+      }
+    });
+  }, [appendIncomingChatMessage, id]);
 
   const sendText = (text: string) => {
     const trimmed = text.trim();

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Plus, Wallet } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +13,12 @@ export default function WalletScreen() {
   const user = useTaxiStore((s) => s.user);
   const transactions = useTaxiStore((s) => s.walletTransactions);
   const addWalletMoney = useTaxiStore((s) => s.addWalletMoney);
+  const syncFromBackend = useTaxiStore((s) => s.syncFromBackend);
   const [filter, setFilter] = useState<TxFilter>('all');
+
+  useEffect(() => {
+    void syncFromBackend();
+  }, [syncFromBackend]);
 
   const filtered = useMemo(
     () => (filter === 'all' ? transactions : transactions.filter((t) => t.type === filter)),
