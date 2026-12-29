@@ -6,21 +6,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
 import { DEFAULT_CITY } from '@/data/mockCities';
-import { backendApi } from '@/services/backendApi';
+import { backendApi, isLiveBackendToken } from '@/services/backendApi';
+import { connectLiveVoiceSession, LiveVoiceSession } from '@/services/livekitVoice';
 import { mockTaxiApi } from '@/services/mockApi';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
 
 const TOOL_STEPS = [
-  { key: 'resolve_pickup', label: 'resolve_location(pickup)' },
-  { key: 'resolve_drop', label: 'resolve_location(drop)' },
-  { key: 'fare', label: 'estimate_ride_fare()' },
-  { key: 'coupon', label: 'apply_coupon(ENGUM50)' },
-  { key: 'confirm', label: 'confirm_and_book_ride(true)' },
+  { key: 'resolve_pickup', label: 'set_pickup(city_places)' },
+  { key: 'resolve_drop', label: 'set_drop(city_places)' },
+  { key: 'fare', label: 'get_fare_estimate()' },
+  { key: 'coupon', label: 'apply_coupon()' },
+  { key: 'confirm', label: 'confirm_booking(true)' },
 ] as const;
 
 export default function VoiceAgentScreen() {
+  const pickupCity = useTaxiStore((s) => s.pickup.citySlug);
   const startBooking = useTaxiStore((s) => s.startBooking);
+  const syncFromBackend = useTaxiStore((s) => s.syncFromBackend);
   const setPickup = useTaxiStore((s) => s.setPickup);
   const setDrop = useTaxiStore((s) => s.setDrop);
 
@@ -31,12 +34,17 @@ export default function VoiceAgentScreen() {
     'Tap the mic and say: "Book a sedan from Gandhipuram to Coimbatore Airport with code ENGUM50"'
   );
 
+  const sessionRef = useRef<LiveVoiceSession | null>(null);
   const pulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    backendApi.getVoiceStatus().then((res) => {
+    void backendApi.getVoiceStatus().then((res) => {
       if (res) setLiveStatus({ ready: res.ready, model: res.model });
     });
+    return () => {
+      void sessionRef.current?.disconnect();
+      sessionRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -54,16 +62,49 @@ export default function VoiceAgentScreen() {
     return () => loop.stop();
   }, [listening, pulse]);
 
+  const stopLiveSession = async () => {
+    setListening(false);
+    if (sessionRef.current) {
+      await sessionRef.current.disconnect();
+      sessionRef.current = null;
+    }
+  };
+
+  const startLiveOrDemo = async () => {
+    if (liveStatus?.ready && isLiveBackendToken()) {
+      setCompletedSteps([]);
+      const session = await connectLiveVoiceSession(pickupCity || 'coimbatore', {
+        onStateChange: (state, detail) => {
+          setListening(state === 'connected' || state === 'connecting');
+          if (detail) setTranscript(detail);
+        },
+        onDraft: (event) => {
+          setCompletedSteps((prev) => (prev.includes(event.step) ? prev : [...prev, event.step]));
+          setTranscript(event.text);
+          if (event.step === 'confirm' && event.draft.confirmed_booking_id) {
+            void stopLiveSession();
+            void syncFromBackend().then(() => router.replace('/tracking'));
+          }
+        },
+      });
+      sessionRef.current = session;
+      if (session) return;
+      return;
+    }
+
+    runDemoToolFlow();
+  };
+
   const runDemoToolFlow = () => {
     setListening(true);
     setCompletedSteps([]);
     setTranscript('Listening: "Book a sedan from Gandhipuram to Coimbatore Airport with ENGUM50"...');
 
     const schedule = [
-      { delay: 450, key: 'resolve_pickup', text: 'Tool: resolve_location → Gandhipuram Town Hall' },
-      { delay: 950, key: 'resolve_drop', text: 'Tool: resolve_location → Coimbatore International Airport (Gate 2)' },
-      { delay: 1450, key: 'fare', text: 'Tool: estimate_ride_fare → Engum Sedan ₹225 (~24 min)' },
-      { delay: 1950, key: 'coupon', text: 'Tool: apply_coupon(ENGUM50) → -₹75 discount (Final ₹150)' },
+      { delay: 450, key: 'resolve_pickup', text: 'Tool: set_pickup → Gandhipuram Town Hall' },
+      { delay: 950, key: 'resolve_drop', text: 'Tool: set_drop → Coimbatore International Airport (Gate 2)' },
+      { delay: 1450, key: 'fare', text: 'Tool: get_fare_estimate → Engum Sedan ₹225 (~24 min)' },
+      { delay: 1950, key: 'coupon', text: 'Coupon ENGUM50 applied → -₹75 discount (Final ₹150)' },
       { delay: 2550, key: 'confirm', text: 'Confirmed! Booking created & driver assigned. Opening live tracking...' },
     ];
 
@@ -93,6 +134,8 @@ export default function VoiceAgentScreen() {
     });
   };
 
+  const isLiveCapable = Boolean(liveStatus?.ready && isLiveBackendToken());
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -118,7 +161,7 @@ export default function VoiceAgentScreen() {
           <Animated.View style={[styles.orbHalo, { transform: [{ scale: pulse }] }]} />
           <Pressable
             style={[styles.orbBtn, listening && styles.orbActive]}
-            onPress={() => (listening ? setListening(false) : runDemoToolFlow())}>
+            onPress={() => (listening ? void stopLiveSession() : void startLiveOrDemo())}>
             {listening ? <MicOff size={38} color="#FFFFFF" /> : <Mic size={38} color="#FFFFFF" />}
           </Pressable>
           <Text style={styles.transcript}>{transcript}</Text>
@@ -127,7 +170,7 @@ export default function VoiceAgentScreen() {
         <View style={styles.card}>
           <View style={styles.cardHeader}>
             <Sparkles size={16} color={EngumTheme.colors.amber} />
-            <Text style={styles.cardTitle}>Strict Tool-Calling Pipeline</Text>
+            <Text style={styles.cardTitle}>DB-Driven Tool-Calling Pipeline</Text>
           </View>
           {TOOL_STEPS.map((step) => {
             const done = completedSteps.includes(step.key);
@@ -155,8 +198,8 @@ export default function VoiceAgentScreen() {
         )}
 
         <PrimaryButton
-          title={listening ? 'Stop Listening' : 'Try Voice Booking Demo'}
-          onPress={() => (listening ? setListening(false) : runDemoToolFlow())}
+          title={listening ? 'Stop Listening' : isLiveCapable ? 'Start Live Voice Booking' : 'Try Voice Booking Demo'}
+          onPress={() => (listening ? void stopLiveSession() : void startLiveOrDemo())}
         />
       </ScrollView>
     </SafeAreaView>
