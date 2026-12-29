@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -22,6 +22,7 @@ import { PrimaryButton } from '@/components/taxi/PrimaryButton';
 import { VehicleIcon } from '@/components/taxi/VehicleIcon';
 import { DEFAULT_CITY, PAYMENT_METHODS, RENTAL_PACKAGES } from '@/data/mockCities';
 import { findServingCity } from '@/services/geofence';
+import { computeDrivingRoute, DrivingRouteResult } from '@/services/googleMaps';
 import { DEMO_COUPONS, mockTaxiApi } from '@/services/mockApi';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
@@ -68,6 +69,27 @@ export default function ConfirmRideScreen() {
     [activeRentalPkg, drop, outstationTripType, pickup, serviceCategory, stops]
   );
 
+  const [liveRoute, setLiveRoute] = useState<DrivingRouteResult | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLiveRoute(null);
+    computeDrivingRoute(
+      pickup.location,
+      drop.location,
+      stops.map((s) => s.location)
+    ).then((res) => {
+      if (active && res) setLiveRoute(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [drop.location, pickup.location, stops]);
+
+  const routeDistanceKm = liveRoute?.distanceKm ?? fareData.distanceKm;
+  const routeDurationMin = liveRoute?.durationMin ?? fareData.durationMin;
+  const routePoints = liveRoute?.routePoints ?? fareData.routePoints;
+
   const [selectedId, setSelectedId] = useState<VehicleType>(fareData.options[0]?.id ?? 'mini');
   const [scheduleSlot, setScheduleSlot] = useState(SCHEDULE_SLOTS[0]);
   const [couponModal, setCouponModal] = useState(false);
@@ -109,9 +131,9 @@ export default function ConfirmRideScreen() {
     setScheduledAt(scheduleSlot === 'Ride Now' ? null : scheduleSlot);
     startBooking({
       option: selectedOption,
-      distanceKm: fareData.distanceKm,
-      durationMin: fareData.durationMin,
-      routePoints: fareData.routePoints,
+      distanceKm: routeDistanceKm,
+      durationMin: routeDurationMin,
+      routePoints,
       discount,
       coinsRedeemed,
     });
@@ -127,7 +149,8 @@ export default function ConfirmRideScreen() {
         <View style={{ flex: 1, marginHorizontal: 10 }}>
           <Text style={styles.headerTitle} numberOfLines={1}>{pickup.name} → {drop.name}</Text>
           <Text style={styles.headerSub}>
-            {fareData.distanceKm} km • ~{fareData.durationMin} min • {serviceCategory.toUpperCase()}
+            {routeDistanceKm} km • ~{routeDurationMin} min • {serviceCategory.toUpperCase()}
+            {liveRoute ? ' • Live' : ''}
           </Text>
         </View>
       </View>
@@ -137,9 +160,9 @@ export default function ConfirmRideScreen() {
         pickup={pickup}
         drop={drop}
         stops={stops}
-        routePoints={fareData.routePoints}
+        routePoints={routePoints}
         height={175}
-        label={`${fareData.distanceKm} km • ${fareData.durationMin} min`}
+        label={`${routeDistanceKm} km • ${routeDurationMin} min${liveRoute ? ' • Google Route' : ''}`}
       />
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.sheet}>
