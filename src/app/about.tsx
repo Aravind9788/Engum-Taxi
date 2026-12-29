@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Check, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, Check, Sparkles, Star, Wrench, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
@@ -13,6 +13,8 @@ export default function AboutScreen() {
   const iconTheme = useTaxiStore((s) => s.user.iconTheme);
   const setIconTheme = useTaxiStore((s) => s.setIconTheme);
   const [selectedReason, setSelectedReason] = useState(REMOVAL_REASONS[0]);
+  const [rateOpen, setRateOpen] = useState(false);
+  const [appRating, setAppRating] = useState(5);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -66,6 +68,22 @@ export default function AboutScreen() {
         </View>
 
         <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Quick Tools</Text>
+          <PrimaryButton
+            title="Rate EngumTaxi"
+            variant="secondary"
+            icon={<Star size={16} color={EngumTheme.colors.amber} fill={EngumTheme.colors.amber} />}
+            onPress={() => setRateOpen(true)}
+          />
+          <PrimaryButton
+            title="Preview Maintenance Screen"
+            variant="ghost"
+            icon={<Wrench size={16} color={EngumTheme.colors.primary} />}
+            onPress={() => router.push('/maintenance')}
+          />
+        </View>
+
+        <View style={styles.card}>
           <Text style={styles.sectionTitle}>Share App Feedback</Text>
           <Text style={styles.sub}>Tell us why you might leave or how we can improve Engum Taxi.</Text>
           {REMOVAL_REASONS.map((r) => (
@@ -84,6 +102,32 @@ export default function AboutScreen() {
           />
         </View>
       </ScrollView>
+
+      <Modal visible={rateOpen} transparent animationType="fade" onRequestClose={() => setRateOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.sectionTitle}>Enjoying EngumTaxi?</Text>
+              <Pressable onPress={() => setRateOpen(false)}><X size={20} color={EngumTheme.colors.textMuted} /></Pressable>
+            </View>
+            <Text style={styles.sub}>Tap a star to rate your experience with us.</Text>
+            <View style={styles.starsRow}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} onPress={() => setAppRating(n)} hitSlop={8}>
+                  <Star size={34} color={EngumTheme.colors.amber} fill={n <= appRating ? EngumTheme.colors.amber : 'transparent'} />
+                </Pressable>
+              ))}
+            </View>
+            <PrimaryButton
+              title={`Submit ${appRating}-Star Rating`}
+              onPress={() => {
+                setRateOpen(false);
+                Alert.alert('Thank You!', `We appreciate your ${appRating}-star rating for EngumTaxi!`);
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -112,4 +156,8 @@ const styles = StyleSheet.create({
   reasonRow: { padding: 11, borderRadius: 11, backgroundColor: EngumTheme.colors.background, borderWidth: 1, borderColor: 'transparent' },
   reasonActive: { backgroundColor: EngumTheme.colors.primarySoft, borderColor: EngumTheme.colors.primary },
   reasonText: { fontSize: 13, color: EngumTheme.colors.textSecondary },
+  backdrop: { flex: 1, backgroundColor: 'rgba(26,35,44,0.5)', justifyContent: 'center', padding: 20 },
+  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 22, padding: 20, gap: 14 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
 });

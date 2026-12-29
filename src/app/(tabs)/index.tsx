@@ -12,6 +12,8 @@ import {
   PhoneCall,
   Search,
   ShieldAlert,
+  Sparkles,
+  X,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -40,6 +42,7 @@ export default function HomeScreen() {
   const unreadCount = useTaxiStore((s) => s.notifications.filter((n) => !n.read).length);
 
   const [sosOpen, setSosOpen] = useState(false);
+  const [updateBannerVisible, setUpdateBannerVisible] = useState(true);
   const [locStatus, setLocStatus] = useState('');
 
   const servingCity = useMemo(
@@ -135,6 +138,24 @@ export default function HomeScreen() {
             );
           })}
         </ScrollView>
+
+        {/* App Update Banner */}
+        {updateBannerVisible && (
+          <View style={styles.updateBanner}>
+            <Sparkles size={16} color={EngumTheme.colors.amber} />
+            <Pressable
+              style={{ flex: 1 }}
+              onPress={() =>
+                Alert.alert('App Update', 'EngumTaxi v1.1.0 is ready with faster route matching!')
+              }>
+              <Text style={styles.updateTitle}>New update available • v1.1.0</Text>
+              <Text style={styles.updateSub}>Tap to view release notes & update</Text>
+            </Pressable>
+            <Pressable onPress={() => setUpdateBannerVisible(false)} hitSlop={8}>
+              <X size={16} color={EngumTheme.colors.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         {/* Active Ride Banner */}
         {activeBooking && activeBooking.status !== 'CANCELLED' && (
@@ -306,6 +327,9 @@ const styles = StyleSheet.create({
   cityPillActive: { backgroundColor: EngumTheme.colors.primaryDeep, borderColor: EngumTheme.colors.primaryDeep },
   cityText: { fontSize: 12, fontWeight: '700', color: EngumTheme.colors.textSecondary },
   activeBanner: { backgroundColor: EngumTheme.colors.primaryDeep, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  updateBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: EngumTheme.colors.amberSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: '#FDE68A' },
+  updateTitle: { fontSize: 12, fontWeight: '800', color: EngumTheme.colors.text },
+  updateSub: { fontSize: 11, color: EngumTheme.colors.textSecondary },
   activePulse: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#34D399' },
   activeTitle: { fontSize: 11, fontWeight: '700', color: '#A7F3D0', textTransform: 'uppercase' },
   activeSub: { fontSize: 14, fontWeight: '700', color: '#FFFFFF', marginTop: 2 },

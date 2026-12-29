@@ -46,6 +46,7 @@ export default function RootLayout() {
         <Stack.Screen name="help-center" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="maintenance" options={{ animation: 'fade' }} />
       </Stack>
       {showSplash && <EngumSplashAnimation onFinish={handleSplashFinish} />}
     </SafeAreaProvider>

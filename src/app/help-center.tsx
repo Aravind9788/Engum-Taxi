@@ -1,7 +1,8 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronUp, Mail, Phone, Plus, Send, X } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Mail, Phone, Plus, Send, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
@@ -21,14 +22,28 @@ export default function HelpCenterScreen() {
   const [category, setCategory] = useState(SUPPORT_CATEGORIES[0]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [attachmentUri, setAttachmentUri] = useState<string | undefined>(undefined);
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [replyAttachment, setReplyAttachment] = useState<string | undefined>(undefined);
+
+  const pickImage = async (onPicked: (uri: string) => void) => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      onPicked(result.assets[0].uri);
+    }
+  };
 
   const submitTicket = () => {
     if (!subject.trim() || !body.trim()) return;
-    createTicket(category, subject.trim(), body.trim());
+    createTicket(category, subject.trim(), body.trim(), undefined, attachmentUri);
     setSubject('');
     setBody('');
+    setAttachmentUri(undefined);
     setNewModal(false);
     setTab('tickets');
   };
@@ -122,6 +137,20 @@ export default function HelpCenterScreen() {
             </ScrollView>
             <TextInput style={styles.input} placeholder="Subject" value={subject} onChangeText={setSubject} />
             <TextInput style={[styles.input, { height: 86, textAlignVertical: 'top' }]} placeholder="Describe your issue..." value={body} onChangeText={setBody} multiline />
+            <View style={styles.attachRow}>
+              <Pressable style={styles.attachBtn} onPress={() => pickImage(setAttachmentUri)}>
+                <ImagePlus size={16} color={EngumTheme.colors.primaryDark} />
+                <Text style={styles.attachText}>{attachmentUri ? 'Change Photo' : 'Attach Screenshot'}</Text>
+              </Pressable>
+              {attachmentUri && (
+                <View style={styles.thumbWrap}>
+                  <Image source={{ uri: attachmentUri }} style={styles.thumb} />
+                  <Pressable style={styles.thumbRemove} onPress={() => setAttachmentUri(undefined)}>
+                    <X size={10} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              )}
+            </View>
             <PrimaryButton title="Submit Ticket" onPress={submitTicket} />
           </View>
         </View>
@@ -138,18 +167,23 @@ export default function HelpCenterScreen() {
             <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={{ gap: 8 }}>
               {liveActiveTicket?.messages.map((m) => (
                 <View key={m.id} style={[styles.threadMsg, m.sender === 'user' ? styles.threadUser : styles.threadSupport]}>
+                  {m.attachmentUri && <Image source={{ uri: m.attachmentUri }} style={styles.msgImage} />}
                   <Text style={[styles.threadText, m.sender === 'user' && { color: '#FFFFFF' }]}>{m.text}</Text>
                 </View>
               ))}
             </ScrollView>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Pressable style={styles.imgIconBtn} onPress={() => pickImage(setReplyAttachment)}>
+                <ImagePlus size={18} color={replyAttachment ? EngumTheme.colors.primary : EngumTheme.colors.textMuted} />
+              </Pressable>
               <TextInput style={[styles.input, { flex: 1 }]} placeholder="Reply..." value={replyText} onChangeText={setReplyText} />
               <Pressable
                 style={styles.sendBtn}
                 onPress={() => {
-                  if (liveActiveTicket && replyText.trim()) {
-                    replyToTicket(liveActiveTicket.id, replyText.trim());
+                  if (liveActiveTicket && (replyText.trim() || replyAttachment)) {
+                    replyToTicket(liveActiveTicket.id, replyText.trim() || 'Attached image', replyAttachment);
                     setReplyText('');
+                    setReplyAttachment(undefined);
                   }
                 }}>
                 <Send size={17} color="#FFFFFF" />
@@ -183,16 +217,24 @@ const styles = StyleSheet.create({
   faqA: { fontSize: 13, lineHeight: 19, color: EngumTheme.colors.textSecondary },
   statusPill: { backgroundColor: EngumTheme.colors.primarySoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   statusText: { fontSize: 10, fontWeight: '800', color: EngumTheme.colors.primaryDeep },
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(26,35,44,0.5)', justifyContent: 'flex-end' },
   modalCard: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
   modalTitle: { fontSize: 17, fontWeight: '800', color: EngumTheme.colors.text },
   catChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: EngumTheme.colors.background, borderWidth: 1, borderColor: EngumTheme.colors.border },
   catActive: { backgroundColor: EngumTheme.colors.primaryDeep, borderColor: EngumTheme.colors.primaryDeep },
   catText: { fontSize: 12, fontWeight: '700', color: EngumTheme.colors.textSecondary },
   input: { borderWidth: 1, borderColor: EngumTheme.colors.borderStrong, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  threadMsg: { maxWidth: '85%', borderRadius: 14, padding: 10 },
+  attachRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  attachBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 11, backgroundColor: EngumTheme.colors.primarySoft, borderWidth: 1, borderColor: EngumTheme.colors.primaryMuted },
+  attachText: { fontSize: 12, fontWeight: '700', color: EngumTheme.colors.primaryDeep },
+  thumbWrap: { position: 'relative' },
+  thumb: { width: 44, height: 44, borderRadius: 8 },
+  thumbRemove: { position: 'absolute', top: -5, right: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: EngumTheme.colors.danger, alignItems: 'center', justifyContent: 'center' },
+  threadMsg: { maxWidth: '85%', borderRadius: 14, padding: 10, gap: 6 },
   threadUser: { alignSelf: 'flex-end', backgroundColor: EngumTheme.colors.primaryDeep },
   threadSupport: { alignSelf: 'flex-start', backgroundColor: EngumTheme.colors.surfaceAlt },
+  msgImage: { width: 170, height: 110, borderRadius: 10 },
   threadText: { fontSize: 13, color: EngumTheme.colors.text },
+  imgIconBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: EngumTheme.colors.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: EngumTheme.colors.border },
   sendBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: EngumTheme.colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

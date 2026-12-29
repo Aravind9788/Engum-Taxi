@@ -224,8 +224,8 @@ interface TaxiState {
 
   // Chat & Support
   sendChatMessage: (bookingId: string, text: string, voiceDurationSec?: number) => void;
-  createSupportTicket: (category: string, subject: string, message: string, bookingId?: string) => void;
-  replyToTicket: (ticketId: string, text: string) => void;
+  createSupportTicket: (category: string, subject: string, message: string, bookingId?: string, attachmentUri?: string) => void;
+  replyToTicket: (ticketId: string, text: string, attachmentUri?: string) => void;
   submitOutstationEnquiry: (enquiry: Omit<OutstationEnquiry, 'id' | 'createdAt'>) => void;
 
   resetDemoData: () => void;
@@ -616,7 +616,7 @@ export const useTaxiStore = create<TaxiState>()(
           return { chatMessages: [...state.chatMessages, userMsg, replyMsg] };
         }),
 
-      createSupportTicket: (category, subject, message, bookingId) =>
+      createSupportTicket: (category, subject, message, bookingId, attachmentUri) =>
         set((state) => ({
           supportTickets: [
             {
@@ -627,14 +627,14 @@ export const useTaxiStore = create<TaxiState>()(
               status: 'Open',
               createdAt: new Date().toISOString(),
               messages: [
-                { id: `sm-${Date.now()}`, sender: 'user', text: message, createdAt: new Date().toISOString() },
+                { id: `sm-${Date.now()}`, sender: 'user', text: message, createdAt: new Date().toISOString(), attachmentUri },
               ],
             },
             ...state.supportTickets,
           ],
         })),
 
-      replyToTicket: (ticketId, text) =>
+      replyToTicket: (ticketId, text, attachmentUri) =>
         set((state) => ({
           supportTickets: state.supportTickets.map((t) =>
             t.id === ticketId
@@ -643,7 +643,7 @@ export const useTaxiStore = create<TaxiState>()(
                   status: 'In Review',
                   messages: [
                     ...t.messages,
-                    { id: `sm-${Date.now()}`, sender: 'user', text, createdAt: new Date().toISOString() },
+                    { id: `sm-${Date.now()}`, sender: 'user', text, createdAt: new Date().toISOString(), attachmentUri },
                     { id: `sm-auto-${Date.now() + 1}`, sender: 'support', text: 'Thanks for the update! Our support team is reviewing your request.', createdAt: new Date().toISOString() },
                   ],
                 }

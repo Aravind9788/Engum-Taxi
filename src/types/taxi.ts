@@ -194,6 +194,7 @@ export interface SupportMessage {
   sender: 'user' | 'support';
   text: string;
   createdAt: string;
+  attachmentUri?: string;
 }
 
 export interface SupportTicket {
