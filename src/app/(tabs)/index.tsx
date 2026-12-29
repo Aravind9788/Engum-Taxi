@@ -8,6 +8,7 @@ import {
   Clock,
   Home,
   MapPin,
+  Mic,
   Navigation,
   PhoneCall,
   Search,
@@ -106,6 +107,9 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hi {user.name.split(' ')[0]}, where to?</Text>
           </View>
           <View style={styles.headerRight}>
+            <Pressable style={styles.aiBtn} onPress={() => router.push('/voice-agent')}>
+              <Mic size={16} color="#FFFFFF" />
+            </Pressable>
             <Pressable style={styles.iconCircle} onPress={() => router.push('/notifications')}>
               <Bell size={18} color={EngumTheme.colors.text} />
               {unreadCount > 0 && (
@@ -319,6 +323,7 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 22, fontWeight: '800', color: EngumTheme.colors.text, marginTop: 2 },
   headerRight: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   iconCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: EngumTheme.colors.border, alignItems: 'center', justifyContent: 'center' },
+  aiBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: EngumTheme.colors.primary, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: EngumTheme.colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   badgeText: { fontSize: 9, fontWeight: '800', color: '#FFFFFF' },
   sosBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999, backgroundColor: EngumTheme.colors.dangerSoft, borderWidth: 1, borderColor: '#FECACA' },

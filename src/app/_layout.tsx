@@ -46,6 +46,7 @@ export default function RootLayout() {
         <Stack.Screen name="help-center" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="voice-agent" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="maintenance" options={{ animation: 'fade' }} />
       </Stack>
       {showSplash && <EngumSplashAnimation onFinish={handleSplashFinish} />}

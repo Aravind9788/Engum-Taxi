@@ -80,4 +80,14 @@ export const backendApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getVoiceStatus: () =>
+    request<{ configured: boolean; model: string; agentName: string; livekitUrl: string | null }>(
+      '/api/v1/voice/status'
+    ),
+
+  createVoiceToken: () =>
+    request<{ url: string; room: string; token: string; model: string }>('/api/v1/voice/token', {
+      method: 'POST',
+    }),
 };
