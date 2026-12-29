@@ -437,4 +437,34 @@ export const backendApi = {
       method: 'POST',
       body: JSON.stringify({ city_slug: citySlug }),
     }),
+
+  uploadFileBase64: (filename: string, contentType: string, dataBase64: string) =>
+    request<{ id: string; url: string; sizeBytes: number; provider: string }>('/api/v1/uploads/base64', {
+      method: 'POST',
+      body: JSON.stringify({ filename, content_type: contentType, data_base64: dataBase64 }),
+    }),
+
+  getPaymentConfig: () =>
+    request<{ provider: string; ready: boolean; currency: string; keyId: string }>('/api/v1/payments/config'),
+
+  createPaymentOrder: (amount: number, purpose: 'wallet_topup' | 'ride' = 'wallet_topup', bookingId?: string) =>
+    request<{ id: string; provider: string; providerOrderId: string; amount: number; status: string }>(
+      '/api/v1/payments/orders',
+      { method: 'POST', body: JSON.stringify({ amount, purpose, booking_id: bookingId }) }
+    ),
+
+  verifyPaymentOrder: (orderId: string, providerPaymentId = 'pay_sandbox_ok', providerSignature?: string) =>
+    request<{ verified: boolean; orderId: string; status: string; walletBalance: number | null }>(
+      `/api/v1/payments/orders/${encodeURIComponent(orderId)}/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ provider_payment_id: providerPaymentId, provider_signature: providerSignature }),
+      }
+    ),
+
+  registerDeviceToken: (token: string, platform: string) =>
+    request<{ registered: boolean }>('/api/v1/devices/token', {
+      method: 'POST',
+      body: JSON.stringify({ token, platform, app_kind: 'rider' }),
+    }),
 };

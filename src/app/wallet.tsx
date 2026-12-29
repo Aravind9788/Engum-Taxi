@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Plus, Wallet } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { backendApi, isLiveBackendToken } from '@/services/backendApi';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
 
@@ -15,10 +16,29 @@ export default function WalletScreen() {
   const addWalletMoney = useTaxiStore((s) => s.addWalletMoney);
   const syncFromBackend = useTaxiStore((s) => s.syncFromBackend);
   const [filter, setFilter] = useState<TxFilter>('all');
+  const [gatewayLabel, setGatewayLabel] = useState<string>('LOCAL');
 
   useEffect(() => {
     void syncFromBackend();
+    void backendApi.getPaymentConfig().then((cfg) => {
+      if (cfg) setGatewayLabel(cfg.provider.toUpperCase());
+    });
   }, [syncFromBackend]);
+
+  const handleTopUp = async (amt: number) => {
+    if (isLiveBackendToken()) {
+      const order = await backendApi.createPaymentOrder(amt, 'wallet_topup');
+      if (order) {
+        const verified = await backendApi.verifyPaymentOrder(order.id);
+        if (verified?.verified) {
+          await syncFromBackend();
+          Alert.alert('Payment Verified', `Added ₹${amt} via ${order.provider.toUpperCase()}.`);
+          return;
+        }
+      }
+    }
+    addWalletMoney(amt);
+  };
 
   const filtered = useMemo(
     () => (filter === 'all' ? transactions : transactions.filter((t) => t.type === filter)),
@@ -36,11 +56,11 @@ export default function WalletScreen() {
 
       <View style={styles.hero}>
         <Wallet size={24} color="#A7F3D0" />
-        <Text style={styles.balanceLabel}>Available Balance</Text>
+        <Text style={styles.balanceLabel}>Available Balance • {gatewayLabel}</Text>
         <Text style={styles.balanceValue}>₹{user.walletBalance}</Text>
         <View style={styles.topupRow}>
           {[200, 500, 1000].map((amt) => (
-            <Pressable key={amt} style={styles.topupBtn} onPress={() => addWalletMoney(amt)}>
+            <Pressable key={amt} style={styles.topupBtn} onPress={() => void handleTopUp(amt)}>
               <Plus size={13} color={EngumTheme.colors.primaryDeep} />
               <Text style={styles.topupText}>₹{amt}</Text>
             </Pressable>

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/taxi/PrimaryButton';
 import { DEFAULT_CITY, FAQ_ITEMS, SUPPORT_CATEGORIES } from '@/data/mockCities';
+import { backendApi, isLiveBackendToken } from '@/services/backendApi';
 import { useTaxiStore } from '@/store/useTaxiStore';
 import { EngumTheme } from '@/theme/engumTaxi';
 import { SupportTicket } from '@/types/taxi';
@@ -37,10 +38,18 @@ export default function HelpCenterScreen() {
       mediaTypes: ['images'],
       allowsEditing: true,
       quality: 0.7,
+      base64: true,
     });
-    if (!result.canceled && result.assets?.[0]?.uri) {
-      onPicked(result.assets[0].uri);
+    const asset = result.assets?.[0];
+    if (result.canceled || !asset?.uri) return;
+    if (isLiveBackendToken() && asset.base64) {
+      const up = await backendApi.uploadFileBase64(asset.fileName ?? 'ticket.jpg', asset.mimeType ?? 'image/jpeg', asset.base64);
+      if (up?.url) {
+        onPicked(up.url);
+        return;
+      }
     }
+    onPicked(asset.uri);
   };
 
   const submitTicket = () => {
