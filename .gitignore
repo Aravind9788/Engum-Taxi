@@ -31,7 +31,11 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+
+# Serena local cache
+.serena/
 
 # typescript
 *.tsbuildinfo

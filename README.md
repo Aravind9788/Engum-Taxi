@@ -1,56 +1,21 @@
-# Welcome to your Expo app 👋
+# Engum Taxi — React Native (Expo SDK 58)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Clean-room React Native ride-hailing app implementing the full feature set mapped from our static architecture blueprint, built with **Expo SDK 58**, **TypeScript**, **Expo Router**, **Zustand**, **AsyncStorage**, **expo-location**, and **react-native-svg**.
 
-## Get started
+## Features Included
+- **Onboarding & Auth:** 3-slide carousel, mobile OTP login with resend countdown (demo OTP: `1234`), profile setup (name, email, gender), and optional SOS contact
+- **Home Map & Hub:** Zero-API-key stylized vector map (`EngumTaxiMap`) with city zone polygons (`Coimbatore`, `Chennai`, `Madurai`, `Trichy`, `Salem`), airport/rail/mall pickup hubs, nearby simulated cabs, GPS locator, city switcher, phone booking fallback, notifications bell, active ride banner, and SOS button
+- **Location Search & Multi-Stop:** Pickup/drop swap, up to 3 intermediate stops with Up/Down reordering, ray-casting geofence validation, pickup-hub gate snapping, favorites & recents
+- **Cab Selection & Fare Sheet:** `Local`, `Auto`, `Bike`, `Rental` (2h/4h/8h/12h), `Outstation` (One-Way / Round-Trip), vehicles (`Book Any`, `Mini EV`, `Sedan`, `Engum Pink`, `SUV`, `SUV Plus`, `Traveller`, `Auto`, `Bike`), Personal/Corporate profile switch with remarks, Book For Someone Else, Schedule Later, Engum Coins auto-redeem toggle, coupons (`ENGUM50`, `FIRST100`, `ECO20`), payment selector, and text + simulated voice note
+- **Live Ride Tracking:** `SEARCHING → ASSIGNED → ARRIVING → OTP_VERIFY → IN_PROGRESS → COMPLETED / CANCELLED`, live moving driver marker, 4-digit OTP, Switch to Cash, Share Trip link, Try Another Vehicle while searching, Find Another Driver, Call Request Reasons, Cancel Reasons, SOS modal, and in-app Driver Chat
+- **In-App Driver Chat:** Threaded messages, delivery ticks, quick-reply chips, and simulated voice notes
+- **Booking Details & Rating:** Full fare breakdown, CO₂ & Coins summary, email invoice simulation, dynamic rating tags & feedback
+- **Wallet, Engum Club & Help Center:** Wallet top-up + filtered transaction ledger, Engum Club tier progress + coin history, FAQs accordion, Support Tickets + threaded replies, Notifications center, About + Festival Icon Themes + Removal Feedback
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+## Running Locally
+```powershell
+cd D:\Engum_taxi\engum-taxi
+npm start     # Scan QR with Expo Go (Android / iOS)
+npm run web   # Launch in browser
 ```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Demo OTP: **`1234`** • Promo Codes: **`ENGUM50`**, **`FIRST100`**, **`ECO20`**.
